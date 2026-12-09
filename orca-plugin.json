@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "run-clipboard",
+  "name": "Run Clipboard",
+  "version": "0.2.0",
+  "description": "Runs the copied command in a new terminal of the focused workspace: copy a code block in chat, press Cmd+].",
+  "engines": { "orca": ">=1.4.259" },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "A command copied from an Orca chat code block runs in a new terminal after pressing Cmd+]"
+  },
+  "contributes": {
+    "commands": [
+      { "id": "run-clipboard", "title": "Run copied command in new terminal", "when": "workspace" }
+    ],
+    "keybindings": [
+      { "command": "run-clipboard", "key": "Mod+BracketRight", "when": "workspace" }
+    ],
+    "settings": [
+      {
+        "key": "showStatusBarButton",
+        "title": "Show the Run copied button in the status bar",
+        "description": "The shortcut (Cmd+] by default) works either way. To change it, search for \"Run copied\" in Settings → Shortcuts.",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "run",
+        "icon": "play",
+        "text": "Run copied",
+        "tooltip": "Run the copied command in a new terminal (Cmd/Ctrl+])",
+        "command": "run-clipboard"
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:write" },
+    { "kind": "terminal:send" },
+    { "kind": "settings:own" }
+  ]
+}
