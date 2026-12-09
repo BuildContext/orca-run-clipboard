@@ -7,10 +7,8 @@ workspace and runs there, on that workspace's host (local, SSH or a paired serve
 ![Run Clipboard](images/cover.png)
 
 - **No Copy button?** Turn on Orca's **Settings → Terminal → Copy on select**: selecting text in a
-  chat or terminal then copies it, so you select and press **Cmd+]**. No extra permissions needed.
-  (Optional: the *Copy the selection before running* setting presses Cmd+C / Ctrl+C for you anywhere.
-  macOS: allow Orca under System Settings → Privacy & Security → Accessibility. Windows: no setup.
-  Linux: install `xdotool`; X11 only, not Wayland.)
+  chat or terminal then copies it, so you select and press **Cmd+]**. No extra permissions needed,
+  on any OS.
 - Works with any keyboard layout that puts `]` on the same key (English, Russian `ъ`, Ukrainian `ї`).
 - Multi-line scripts run as a whole; a block whose lines all start with `$ ` or `! ` (Claude Code shell mode) has the prefix removed.
 - The **Run copied** button in the status bar does the same thing.
@@ -20,6 +18,34 @@ workspace and runs there, on that workspace's host (local, SSH or a paired serve
 - **Shortcut**: Settings → Shortcuts → Plugins → "Run copied command in new terminal".
 - **Copy the selection before running**: Settings → Plugins → Run Clipboard in Terminal (off by default).
 - **Status bar button**: Settings → Plugins → Run Clipboard → *Show the Run copied button in the status bar*.
+
+## Copy the selection before running (optional)
+
+Off by default. When on, the shortcut first presses Cmd+C / Ctrl+C for you, so selected text runs
+anywhere in Orca, not only where *Copy on select* works. With nothing selected it runs the clipboard.
+
+### macOS
+
+1. Turn the option on: Settings → Plugins → Run Clipboard in Terminal.
+2. Press the shortcut once; macOS asks to let Orca control the computer.
+3. Allow Orca in **System Settings → Privacy & Security → Accessibility** (restart Orca if it still
+   doesn't copy).
+
+### Windows
+
+Turn the option on. Nothing else to set up.
+
+### Linux
+
+1. Install `xdotool` (for example `sudo apt install xdotool`).
+2. Turn the option on.
+
+Works on X11 only. On Wayland apps can't press keys for you; use *Copy on select* instead.
+
+### Code editor
+
+With nothing selected, Cmd+C / Ctrl+C in Orca's code editor copies the current line, so the shortcut
+would run that line. Select the text first, or keep the option off.
 
 ## Notes
 
