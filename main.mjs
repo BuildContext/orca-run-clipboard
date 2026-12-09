@@ -51,7 +51,8 @@ function copy() {
   const held = (1 << 17) | (1 << 18) | (1 << 19) | (1 << 20);
   const start = Date.now();
   while (($.NSEvent.modifierFlags & held) && Date.now() - start < 2000) delay(0.02);
-  Application('System Events').keystroke('c', { using: 'command down' });
+  // Key code 8 is the physical C key: keystroke('c') becomes Cmd+A in Cyrillic layouts.
+  Application('System Events').keyCode(8, { using: 'command down' });
   for (let i = 0; i < 30; i++) {
     if (board.changeCount !== before) return 'copied';
     delay(0.02);
