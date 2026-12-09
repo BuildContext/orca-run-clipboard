@@ -10,7 +10,7 @@
   "main": "main.mjs",
   "cover": {
     "path": "images/cover.png",
-    "alt": "A command copied from an Orca chat code block runs in a new terminal after pressing Cmd+]"
+    "alt": "A command copied from an Orca chat code block, or just selected in the chat, runs in a new terminal after pressing Cmd+]"
   },
   "contributes": {
     "commands": [
