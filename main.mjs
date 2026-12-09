@@ -187,10 +187,10 @@ async function syncStatusBarButton(orca) {
 export default function activate(orca) {
   void syncStatusBarButton(orca)
   orca.settings.onDidChange(() => void syncStatusBarButton(orca))
-  // Selected text wins; with nothing selected (or the setting off) the clipboard runs.
+  // With runSelection on, selected text wins; otherwise (or with nothing selected) the clipboard runs.
   orca.commands.register('run-clipboard', async () => {
     let hint
-    if ((await orca.settings.get('runSelection')) !== false) {
+    if ((await orca.settings.get('runSelection')) === true) {
       try {
         const selection = await copySelection()
         if (selection !== null) {

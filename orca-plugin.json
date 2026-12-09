@@ -4,7 +4,7 @@
   "id": "run-clipboard",
   "name": "Run Clipboard in Terminal",
   "version": "0.3.0",
-  "description": "Run commands and scripts from chat code blocks in a new terminal with one shortcut: copy a bash or shell snippet from Claude Code, Codex or any agent, press Cmd+] and it executes; with text selected, Cmd+] copies and runs the selection in one step (the shortcut can be changed in Settings → Shortcuts → Plugins). A Run copied button in the status bar does the same; works in local, SSH and remote workspaces.",
+  "description": "Run commands and scripts from chat code blocks in a new terminal with one shortcut: copy a bash or shell snippet from Claude Code, Codex or any agent, press Cmd+] and it executes. With Orca's Copy on select turned on, just select the text and press Cmd+] (the shortcut can be changed in Settings → Shortcuts → Plugins). A Run copied button in the status bar does the same; works in local, SSH and remote workspaces.",
   "engines": { "orca": ">=1.4.259" },
   "pluginApi": 1,
   "main": "main.mjs",
@@ -14,7 +14,7 @@
   },
   "contributes": {
     "commands": [
-      { "id": "run-clipboard", "title": "Run selected or copied command in new terminal", "when": "workspace" }
+      { "id": "run-clipboard", "title": "Run copied command in new terminal", "when": "workspace" }
     ],
     "keybindings": [
       { "command": "run-clipboard", "key": "Mod+BracketRight", "when": "workspace" }
@@ -22,10 +22,10 @@
     "settings": [
       {
         "key": "runSelection",
-        "title": "Run selected text first",
-        "description": "When text is selected, the shortcut copies and runs it; otherwise it runs the clipboard. Needs Orca allowed in System Settings → Privacy & Security → Accessibility on macOS. Turn off if you press the shortcut in the code editor, which copies the current line when nothing is selected.",
+        "title": "Copy the selection before running (needs Accessibility)",
+        "description": "Not needed in chat or terminals: turn on Orca's Settings → Terminal → Copy on select, then selecting text copies it and the shortcut runs it. This option instead presses Cmd+C for you anywhere, which on macOS needs Orca allowed in System Settings → Privacy & Security → Accessibility; in the code editor Cmd+C with nothing selected copies the current line.",
         "type": "boolean",
-        "default": true
+        "default": false
       },
       {
         "key": "showStatusBarButton",
