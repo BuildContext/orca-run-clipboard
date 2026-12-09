@@ -23,7 +23,7 @@
       {
         "key": "runSelection",
         "title": "Copy the selection before running",
-        "description": "In chat and terminals you don't need this: turn on Orca's Settings → Terminal → Copy on select instead. This option presses Cmd+C / Ctrl+C for you anywhere. ▸ macOS: allow Orca in System Settings → Privacy & Security → Accessibility. ▸ Windows: no setup needed. ▸ Linux: install xdotool (X11 only, not Wayland). ▸ Code editor: with nothing selected, copying takes the current line. Full setup per OS: README.",
+        "description": "Presses Cmd+C / Ctrl+C for you, so selected text runs anywhere. Not needed in chat or terminals with Orca's Copy on select. Setup per OS: see README.",
         "type": "boolean",
         "default": false
       },
