@@ -8,8 +8,9 @@ workspace and runs there, on that workspace's host (local, SSH or a paired serve
 
 - **No Copy button?** Turn on Orca's **Settings → Terminal → Copy on select**: selecting text in a
   chat or terminal then copies it, so you select and press **Cmd+]**. No extra permissions needed.
-  (Optional: the *Copy the selection before running* setting presses Cmd+C for you anywhere, but on
-  macOS that needs Orca allowed under Privacy & Security → Accessibility.)
+  (Optional: the *Copy the selection before running* setting presses Cmd+C / Ctrl+C for you anywhere.
+  macOS: allow Orca under System Settings → Privacy & Security → Accessibility. Windows: no setup.
+  Linux: install `xdotool`; X11 only, not Wayland.)
 - Works with any keyboard layout that puts `]` on the same key (English, Russian `ъ`, Ukrainian `ї`).
 - Multi-line scripts run as a whole; a block whose lines all start with `$ ` or `! ` (Claude Code shell mode) has the prefix removed.
 - The **Run copied** button in the status bar does the same thing.

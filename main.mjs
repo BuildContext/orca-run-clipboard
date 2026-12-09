@@ -143,12 +143,18 @@ async function copySelection() {
 }
 
 function accessibilityHint(error) {
-  if (/not allowed|1002|assistive/i.test(String(error.cause?.stderr ?? ''))) {
-    return 'Ran the clipboard. To run selected text too, allow Orca in System Settings → Privacy & Security → Accessibility.'
+  const stderr = String(error.cause?.stderr ?? '')
+  if (process.platform === 'darwin') {
+    return /not allowed|1002|assistive/i.test(stderr)
+      ? 'Ran the clipboard. To run selected text too, allow Orca in System Settings → Privacy & Security → Accessibility.'
+      : `Ran the clipboard; could not copy the selection (${stderr.trim() || error.message}).`
   }
-  return process.platform === 'linux'
-    ? 'Ran the clipboard. To run selected text too, install xdotool (X11).'
-    : `Ran the clipboard; could not copy the selection (${error.message}).`
+  if (process.platform === 'win32') {
+    return `Ran the clipboard; could not press Ctrl+C (${stderr.trim() || error.message}).`
+  }
+  return process.env.WAYLAND_DISPLAY && !process.env.DISPLAY
+    ? "Ran the clipboard. Copying the selection doesn't work on Wayland: turn on Orca's Copy on select instead."
+    : "Ran the clipboard. To run selected text too, install xdotool, or turn on Orca's Copy on select."
 }
 
 // Chat copies of `console` blocks keep their prompts, and Claude Code's shell mode adds "! ";
