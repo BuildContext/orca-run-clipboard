@@ -22,10 +22,53 @@ const READERS = {
   ]
 }
 
-function run(file, args) {
-  return new Promise((resolve, reject) =>
+const WRITERS = {
+  darwin: [['pbcopy', []]],
+  win32: [
+    [
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        '[Console]::InputEncoding = [Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())'
+      ]
+    ]
+  ],
+  linux: [
+    ['wl-copy', []],
+    ['xclip', ['-selection', 'clipboard', '-i']],
+    ['xsel', ['--clipboard', '--input']]
+  ]
+}
+
+// Waits until the shortcut's keys are released (else Cmd+C arrives as Cmd+Shift+C), then copies.
+const MAC_COPY = `ObjC.import('AppKit');
+const held = (1 << 17) | (1 << 18) | (1 << 19) | (1 << 20);
+const start = Date.now();
+while (($.NSEvent.modifierFlags & held) && Date.now() - start < 2000) delay(0.02);
+Application('System Events').keystroke('c', { using: 'command down' });`
+
+const COPIERS = {
+  darwin: [['osascript', ['-l', 'JavaScript', '-e', MAC_COPY]]],
+  win32: [
+    [
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        "Start-Sleep -Milliseconds 300; Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^c')"
+      ]
+    ]
+  ],
+  linux: [['xdotool', ['key', '--clearmodifiers', 'ctrl+c']]]
+}
+
+function run(file, args, input) {
+  return new Promise((resolve, reject) => {
     // Orca starts workers without LANG, and pbpaste then writes non-UTF-8 (Cyrillic turns into "?").
-    execFile(
+    const child = execFile(
       file,
       args,
       {
@@ -34,20 +77,61 @@ function run(file, args) {
         encoding: 'utf8',
         env: { ...process.env, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' }
       },
-      (error, stdout) => (error ? reject(error) : resolve(stdout))
+      (error, stdout, stderr) => (error ? reject(Object.assign(error, { stderr })) : resolve(stdout))
     )
-  )
+    if (input !== undefined) {
+      child.stdin.end(input)
+    }
+  })
 }
 
-async function readClipboard() {
-  for (const [file, args] of READERS[process.platform] ?? READERS.linux) {
+async function firstThatRuns(table, input, failure) {
+  let lastError
+  for (const [file, args] of table[process.platform] ?? table.linux) {
     try {
-      return await run(file, args)
-    } catch {
-      // Try the next reader (Wayland, then X11).
+      return await run(file, args, input)
+    } catch (error) {
+      lastError = error
     }
   }
-  throw new Error('Could not read the clipboard (install wl-clipboard or xclip on Linux).')
+  throw Object.assign(new Error(failure), { cause: lastError })
+}
+
+const readClipboard = () =>
+  firstThatRuns(READERS, undefined, 'Could not read the clipboard (on Linux install wl-clipboard or xclip).')
+const writeClipboard = (text) =>
+  firstThatRuns(WRITERS, text, 'Could not write the clipboard (on Linux install wl-clipboard or xclip).')
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Copies the selection in Orca and returns it, or null when nothing was selected. */
+async function copySelection() {
+  const previous = await readClipboard().catch(() => '')
+  // A marker, so an empty selection is told apart from copying the same text again.
+  const marker = `orca-run-clipboard:${process.pid}:${Date.now()}`
+  await writeClipboard(marker)
+  try {
+    await firstThatRuns(COPIERS, undefined, 'Could not press Copy.')
+  } catch (error) {
+    await writeClipboard(previous).catch(() => {})
+    const denied = /not allowed|1002|assistive/i.test(String(error.cause?.stderr ?? ''))
+    throw new Error(
+      denied
+        ? 'Allow Orca in System Settings → Privacy & Security → Accessibility, then try again.'
+        : process.platform === 'linux'
+          ? 'Could not press Copy: install xdotool (X11).'
+          : error.message
+    )
+  }
+  for (let waited = 0; waited < 1500; waited += 50) {
+    const text = await readClipboard().catch(() => marker)
+    if (text !== marker) {
+      return text
+    }
+    await delay(50)
+  }
+  await writeClipboard(previous).catch(() => {})
+  return null
 }
 
 // Chat copies of `console` blocks keep their prompts, and Claude Code's shell mode adds "! ";
@@ -59,6 +143,25 @@ function toCommand(text) {
   return (prefix ? lines.map((line) => line.slice(prefix.length)) : lines).join('\n')
 }
 
+async function runInNewTerminal(orca, text) {
+  const command = toCommand(text)
+  if (!command.trim()) {
+    return 'Nothing to run: copy or select a command first.'
+  }
+  const context = await orca.host.call('workspace.readContext', {})
+  if (!context?.workspaceId) {
+    return 'Open a workspace first.'
+  }
+  const firstLine = command.split('\n')[0]
+  const title = firstLine.length > 40 ? `${firstLine.slice(0, 39)}…` : firstLine
+  const { terminalId } = await orca.host.call('terminal.create', {
+    workspaceId: context.workspaceId,
+    title,
+    command
+  })
+  await orca.host.call('terminal.focus', { terminalId })
+}
+
 async function syncStatusBarButton(orca) {
   const visible = (await orca.settings.get('showStatusBarButton')) !== false
   await orca.host.call('statusBar.update', { id: 'run', visible })
@@ -67,22 +170,13 @@ async function syncStatusBarButton(orca) {
 export default function activate(orca) {
   void syncStatusBarButton(orca)
   orca.settings.onDidChange(() => void syncStatusBarButton(orca))
-  orca.commands.register('run-clipboard', async () => {
-    const command = toCommand(await readClipboard())
-    if (!command.trim()) {
-      return 'Clipboard is empty: copy a command first.'
-    }
-    const context = await orca.host.call('workspace.readContext', {})
-    if (!context?.workspaceId) {
-      return 'Open a workspace first.'
-    }
-    const firstLine = command.split('\n')[0]
-    const title = firstLine.length > 40 ? `${firstLine.slice(0, 39)}…` : firstLine
-    const { terminalId } = await orca.host.call('terminal.create', {
-      workspaceId: context.workspaceId,
-      title,
-      command
-    })
-    await orca.host.call('terminal.focus', { terminalId })
+  orca.commands.register('run-clipboard', async () =>
+    runInNewTerminal(orca, await readClipboard())
+  )
+  orca.commands.register('run-selection', async () => {
+    const selection = await copySelection()
+    return selection === null
+      ? 'Nothing is selected: select a command first.'
+      : runInNewTerminal(orca, selection)
   })
 }
