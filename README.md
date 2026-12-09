@@ -1,4 +1,4 @@
-# Run Clipboard
+# Run Clipboard in Terminal
 
 Run a command from an Orca chat in one keystroke: click **Copy** on a code block, then press
 **Cmd+]** (Ctrl+] on Windows and Linux). The command opens in a new terminal of the focused
