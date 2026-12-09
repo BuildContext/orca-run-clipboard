@@ -7,7 +7,7 @@ workspace and runs there, on that workspace's host (local, SSH or a paired serve
 ![Run Clipboard](images/cover.png)
 
 - Works with any keyboard layout that puts `]` on the same key (English, Russian `ъ`, Ukrainian `ї`).
-- Multi-line scripts run as a whole; a block whose lines all start with `$ ` has the prompts removed.
+- Multi-line scripts run as a whole; a block whose lines all start with `$ ` or `! ` (Claude Code shell mode) has the prefix removed.
 - The **Run copied** button in the status bar does the same thing.
 
 ## Settings

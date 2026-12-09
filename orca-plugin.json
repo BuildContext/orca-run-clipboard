@@ -3,7 +3,7 @@
   "execution": "trusted-worker",
   "id": "run-clipboard",
   "name": "Run Clipboard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Runs the copied command in a new terminal of the focused workspace: copy a code block in chat, press Cmd+].",
   "engines": { "orca": ">=1.4.259" },
   "pluginApi": 1,
