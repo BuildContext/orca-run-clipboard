@@ -158,17 +158,84 @@ function accessibilityHint(error) {
     : "Ran the clipboard. To run selected text too, install xdotool, or turn on Orca's Copy on select."
 }
 
-// Chat copies of `console` blocks keep their prompts, and Claude Code's shell mode adds "! ";
-// in a shell "! cmd && next" negates cmd and skips next, so both prefixes are dropped.
-function toCommand(text) {
-  const lines = text.replace(/\r\n/g, '\n').replace(/\s+$/, '').split('\n')
-  const prompted = (prefix) => lines.every((line) => line === '' || line.startsWith(prefix))
-  const prefix = ['$ ', '! '].find(prompted)
-  return (prefix ? lines.map((line) => line.slice(prefix.length)) : lines).join('\n')
+const FENCE = /^\s*(`{3,}|~{3,})[\w+.-]*\s*$/
+
+// Text selected in a terminal agent (omp, etc.) keeps the code block's ``` lines, which the shell would
+// read as command substitution: keep only what is inside the fences (an unclosed one runs to the end).
+function stripFences(lines) {
+  const fences = lines.flatMap((line, i) => (FENCE.test(line) ? [i] : []))
+  if (fences.length === 0) {
+    return lines
+  }
+  const nonEmpty = lines.flatMap((line, i) => (line.trim() ? [i] : []))
+  if (fences.length === 1 && fences[0] === nonEmpty.at(-1)) {
+    return lines.slice(0, fences[0])
+  }
+  const kept = []
+  for (let k = 0; k < fences.length; k += 2) {
+    kept.push(...lines.slice(fences[k] + 1, fences[k + 1] ?? lines.length))
+  }
+  return kept
 }
 
-async function runInNewTerminal(orca, text) {
-  const command = toCommand(text)
+// Terminal UIs indent code blocks; drop the indentation every line shares.
+function dedent(lines) {
+  const indents = lines.filter((line) => line.trim()).map((line) => line.match(/^[ \t]*/)[0].length)
+  const common = indents.length ? Math.min(...indents) : 0
+  return common ? lines.map((line) => line.slice(common)) : lines
+}
+
+// Programs that, left without arguments at the end of a line, would wait for input instead of running.
+const NEEDS_ARGUMENT = new Set([
+  'bash', 'sh', 'zsh', 'fish', 'dash', 'python', 'python3', 'node', 'bun', 'deno', 'ruby', 'perl',
+  'sudo', 'env', 'exec', 'source', '.', 'nohup', 'time', 'xargs', 'npx', 'bunx', 'uv', 'uvx'
+])
+
+// A selection copied from a terminal turns soft-wrapped lines into hard ones, so a long command arrives
+// split in two. Join a line to the next when the split can't be meant: the next line starts with a flag or
+// an operator, or this line ends with a bare interpreter such as "/bin/bash".
+function wrappedHere(line, next) {
+  if (/\\$/.test(line) || /(&&|\|\||\|)\s*$/.test(line)) {
+    return false
+  }
+  if (/^(-{1,2}[\w-]|&&|\|\||\||;|>|<|2>)/.test(next.trim())) {
+    return true
+  }
+  const lastCommand = line.split(/&&|\|\||[|;]/).at(-1).trim()
+  return !/\s/.test(lastCommand) && NEEDS_ARGUMENT.has(lastCommand.split('/').at(-1))
+}
+
+function unwrap(lines) {
+  if (lines.some((line) => line.includes('<<'))) {
+    return lines // a heredoc's lines are data
+  }
+  const out = []
+  for (const line of lines) {
+    const last = out.at(-1)
+    if (last !== undefined && last.trim() && line.trim() && wrappedHere(last, line)) {
+      out[out.length - 1] = `${last.trimEnd()} ${line.trim()}`
+    } else {
+      out.push(line)
+    }
+  }
+  return out
+}
+
+// Chat copies of `console` blocks keep their prompts, and Claude Code's shell mode adds "! ";
+// in a shell "! cmd && next" negates cmd and skips next, so both prefixes are dropped.
+function toCommand(text, { oneLine = false } = {}) {
+  let lines = stripFences(text.replace(/\r\n/g, '\n').replace(/\s+$/, '').split('\n'))
+  const prompted = (prefix) => lines.every((line) => line === '' || line.startsWith(prefix))
+  const prefix = ['$ ', '! '].find(prompted)
+  lines = dedent(prefix ? lines.map((line) => line.slice(prefix.length)) : lines)
+  if (oneLine) {
+    return lines.map((line) => line.trim()).filter(Boolean).join(' ')
+  }
+  return unwrap(lines).join('\n').replace(/^\n+|\s+$/g, '')
+}
+
+async function runInNewTerminal(orca, text, options) {
+  const command = toCommand(text, options)
   if (!command.trim()) {
     return 'Nothing to run: copy or select a command first.'
   }
@@ -195,18 +262,21 @@ export default function activate(orca) {
   void syncStatusBarButton(orca)
   orca.settings.onDidChange(() => void syncStatusBarButton(orca))
   // With runSelection on, selected text wins; otherwise (or with nothing selected) the clipboard runs.
-  orca.commands.register('run-clipboard', async () => {
+  const runCopied = (options) => async () => {
     let hint
     if ((await orca.settings.get('runSelection')) === true) {
       try {
         const selection = await copySelection()
         if (selection !== null) {
-          return runInNewTerminal(orca, selection)
+          return runInNewTerminal(orca, selection, options)
         }
       } catch (error) {
         hint = accessibilityHint(error)
       }
     }
-    return (await runInNewTerminal(orca, await readClipboard())) ?? hint
-  })
+    return (await runInNewTerminal(orca, await readClipboard(), options)) ?? hint
+  }
+  orca.commands.register('run-clipboard', runCopied())
+  // For a wrap the automatic joining misses: every line becomes part of one command.
+  orca.commands.register('run-clipboard-one-line', runCopied({ oneLine: true }))
 }

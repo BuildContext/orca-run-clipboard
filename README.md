@@ -11,6 +11,12 @@ workspace and runs there, on that workspace's host (local, SSH or a paired serve
   on any OS.
 - Works with any keyboard layout that puts `]` on the same key (English, Russian `ъ`, Ukrainian `ї`).
 - Multi-line scripts run as a whole; a block whose lines all start with `$ ` or `! ` (Claude Code shell mode) has the prefix removed.
+- Text selected in a terminal agent such as omp works too: the ```` ``` ```` fence lines and the
+  code block's indentation are dropped, and a long command the terminal wrapped onto two lines is
+  joined back when the break can't be real (the next line starts with a flag or `|`/`&&`, or the line
+  ends with a bare `bash`, `python`, `sudo` and the like).
+- If a wrapped command still splits, run **Run copied command as one line in new terminal** from the
+  command palette (or give it a shortcut in Settings → Shortcuts → Plugins): every line becomes one command.
 - The **Run copied** button in the status bar does the same thing.
 
 ## Settings
